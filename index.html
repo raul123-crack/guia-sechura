@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sechura Viva 3D | Guía Rápida MVP</title>
+    <!-- Tailwind CSS para estructura responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tipografía moderna Plus Jakarta Sans & Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                        display: ['"Outfit"', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        sechura: {
+                            abyss: '#04131c',
+                            deep: '#071e2b',
+                            card: 'rgba(10, 34, 48, 0.72)',
+                            mangrove: '#0ea5a4',
+                            teal: '#14b8a6',
+                            medano: '#f59e0b',
+                            sun: '#fbbf24',
+                            coral: '#f97316',
+                            whatsapp: '#25D366',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Configuración base y tema inmersivo Sechura Viva */
+        :root {
+            --mouse-x: 50%;
+            --mouse-y: 50%;
+        }
+
+        body {
+            background-color: #04131c;
+            color: #f1f5f9;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Canvas 3D de fondo fijo */
+        #sechura-3d-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Halo luminoso ambiental que sigue al cursor en desktop */
+        #ambient-cursor-glow {
+            position: fixed;
+            width: 480px;
+            height: 480px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(20, 184, 166, 0.14) 0%, rgba(245, 158, 11, 0.06) 40%, transparent 70%);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 1;
+            transition: opacity 0.3s ease;
+            mix-blend-mode: screen;
+        }
+
+        /* Contenedor con perspectiva 3D para Hero y Tarjetas */
+        .perspective-container {
+            perspective: 1200px;
+        }
+
+        .hero-3d-card {
+            transform-style: preserve-3d;
+            transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1);
+            background: linear-gradient(145deg, rgba(11, 42, 58, 0.85) 0%, rgba(5, 22, 33, 0.92) 100%);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(20, 184, 166, 0.28);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+
+        .hero-layer-1 { transform: translateZ(18px); }
+        .hero-layer-2 { transform: translateZ(34px); }
+        .hero-layer-3 { transform: translateZ(48px); }
+
+        /* Tarjetas con inclinación 3D (3D Tilt) y reflejo especular dinámico */
+        .tilt-card {
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.35s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+            background: linear-gradient(160deg, rgba(13, 45, 62, 0.78) 0%, rgba(7, 26, 38, 0.88) 100%);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 15px 35px -10px rgba(0, 0, 0, 0.6);
+            overflow: hidden;
+        }
+
+        .tilt-card.is-tilting {
+            transition: transform 0.06s linear, border-color 0.2s ease;
+            border-color: rgba(251, 191, 36, 0.45);
+            box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.8), 0 0 25px rgba(20, 184, 166, 0.18);
+        }
+
+        /* Capa de brillo radial (Glare) que sigue el puntero */
+        .card-glare {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            background: radial-gradient(circle 220px at var(--glare-x, 50%) var(--glare-y, 50%), rgba(255, 255, 255, 0.16), transparent 80%);
+            z-index: 10;
+        }
+
+        .tilt-card.is-tilting .card-glare {
+            opacity: 1;
+        }
+
+        /* Animación escalonada de entrada en 3D */
+        @keyframes cardFlipIn {
+            0% {
+                opacity: 0;
+                transform: perspective(900px) rotateX(-16deg) translateY(24px) scale(0.96);
+            }
+            100% {
+                opacity: 1;
+                transform: perspective(900px) rotateX(0deg) translateY(0) scale(1);
+            }
+        }
+
+        .animate-card-in {
+            animation: cardFlipIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+        }
+
+        /* Animación de ondas marinas en SVG */
+        @keyframes waveDrift {
+            0% { transform: translateX(0); }
+            50% { transform: translateX(-25px); }
+            100% { transform: translateX(0); }
+        }
+        .wave-animate {
+            animation: waveDrift 7s ease-in-out infinite;
+        }
+
+        /* Ocultar barra de desplazamiento en filtros */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Efecto Ripple al hacer clic */
+        .ripple-circle {
+            position: absolute;
+            border-radius: 50%;
+            transform: scale(0);
+            animation: rippleAnim 0.6s linear;
+            background-color: rgba(251, 191, 36, 0.35);
+            pointer-events: none;
+        }
+        @keyframes rippleAnim {
+            to {
+                transform: scale(4);
+                opacity: 0;
+            }
+        }
+
+        /* Modal 3D animación */
+        @keyframes modalPop3D {
+            0% {
+                opacity: 0;
+                transform: perspective(1000px) rotateX(12deg) translateY(40px) scale(0.94);
+            }
+            100% {
+                opacity: 1;
+                transform: perspective(1000px) rotateX(0deg) translateY(0) scale(1);
+            }
+        }
+        .animate-modal-3d {
+            animation: modalPop3D 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-amber-400 selection:text-slate-950 min-h-screen relative">
+
+    <!-- CANVAS 3D INTERACTIVO (Partículas de Manglar, Mar y Médano en Perspectiva) -->
+    <canvas id="sechura-3d-canvas"></canvas>
+
+    <!-- HALO DE LUZ AMBIENTAL QUE SIGUE EL MOUSE -->
+    <div id="ambient-cursor-glow" class="hidden md:block"></div>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <div class="relative z-10 max-w-lg mx-auto min-h-screen flex flex-col px-3.5 sm:px-5 pt-4 pb-28">
+
+        <!-- HERO HEADER 3D CON CAPAS PARALLAX E IDENTIDAD SECHURANA -->
+        <header class="perspective-container mb-4">
+            <div id="hero-3d-box" class="hero-3d-card rounded-3xl p-5 relative overflow-hidden">
+                
+                <!-- Ilustración SVG decorativa de fondo (Sol Norteño + Dunas Médano Blanco + Olas) -->
+                <svg class="absolute -right-6 -bottom-4 w-56 h-40 opacity-25 pointer-events-none" viewBox="0 0 240 160" fill="none">
+                    <circle cx="175" cy="45" r="32" fill="url(#sunGrad)" />
+                    <path d="M20 135 Q 85 75 155 125 T 250 115 L 250 160 L 20 160 Z" fill="url(#duneGrad)" />
+                    <path class="wave-animate" d="M-10 142 Q 50 128 110 142 T 230 142 L 230 165 L -10 165 Z" fill="#14b8a6" fill-opacity="0.6" />
+                    <defs>
+                        <radialGradient id="sunGrad" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(175 45) rotate(90) scale(32)">
+                            <stop stop-color="#fbbf24"/>
+                            <stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
+                        </radialGradient>
+                        <linearGradient id="duneGrad" x1="20" y1="85" x2="220" y2="155" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#fbbf24"/>
+                            <stop offset="1" stop-color="#0ea5a4" stop-opacity="0.2"/>
+                        </linearGradient>
+                    </defs>
+                </svg>
+
+                <!-- Fila superior: Badge ubicación + Brújula 3D + Reloj -->
+                <div class="flex items-center justify-between gap-2 hero-layer-1">
+                    <div class="inline-flex items-center gap-2 bg-teal-950/80 border border-teal-400/30 px-3 py-1 rounded-full shadow-inner">
+                        <span class="relative flex h-2 w-2">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
+                        </span>
+                        <span class="text-[11px] font-bold tracking-wide text-teal-200 uppercase">Sechura • Piura</span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <!-- Brújula 3D interactiva que gira con el mouse -->
+                        <div id="compass-3d" class="w-8 h-8 rounded-full bg-amber-500/15 border border-amber-400/40 flex items-center justify-center shadow-md transition-transform duration-150" title="Brújula Interactiva 3D">
+                            <svg class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <circle cx="12" cy="12" r="9" stroke-opacity="0.5"/>
+                                <polygon points="12 6 14.5 12 12 18 9.5 12" fill="#fbbf24" stroke="none"/>
+                            </svg>
+                        </div>
+                        <span id="live-clock" class="text-xs font-bold bg-slate-900/80 border border-white/10 px-3 py-1.5 rounded-full text-amber-300 shadow-sm">
+                            🕒 --:--
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Título Principal con Profundidad 3D -->
+                <div class="mt-3.5 hero-layer-2">
+                    <h1 class="font-display text-2xl sm:text-3xl font-black tracking-tight text-white leading-none">
+                        Sechura <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-400 to-teal-300">Viva 3D</span>
+                    </h1>
+                    <p class="text-slate-300 text-xs sm:text-sm mt-1.5 font-medium leading-relaxed">
+                        Guía rápida para visitantes: ubica rutas, precios y locales en <span class="text-amber-300 font-bold underline decoration-amber-400/50">menos de 2 minutos</span>.
+                    </p>
+                </div>
+
+                <!-- Buscador Rápido con Glassmorphism -->
+                <div class="mt-4 relative hero-layer-3">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                        <svg class="w-4 h-4 text-teal-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                    </div>
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        placeholder="Buscar ceviche, manglares, iglesia, playa, barato..." 
+                        class="w-full pl-10 pr-10 py-3 bg-slate-950/75 text-white placeholder-slate-400 text-sm rounded-2xl border border-teal-400/25 focus:border-amber-400 focus:ring-2 focus:ring-amber-400/30 focus:outline-none transition shadow-inner"
+                    >
+                    <button 
+                        id="clear-search" 
+                        class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-amber-300 transition"
+                        aria-label="Limpiar búsqueda"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- FILTROS RÁPIDOS EN 1 CLIC (STICKY GLASS) -->
+        <nav class="sticky top-2 z-30 mb-4 py-2 px-2 rounded-2xl bg-[#061a26]/85 backdrop-blur-xl border border-white/10 shadow-lg">
+            <div class="flex gap-2 overflow-x-auto no-scrollbar" id="filter-container">
+                <button 
+                    data-filter="all" 
+                    class="filter-btn ripple-btn relative overflow-hidden flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-md shadow-amber-500/20 transition-all duration-200 whitespace-nowrap"
+                >
+                    ✨ Todos (8)
+                </button>
+                <button 
+                    data-filter="ruta" 
+                    class="filter-btn ripple-btn relative overflow-hidden flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-slate-900/70 text-teal-200 border border-teal-500/25 hover:border-teal-400/60 transition-all duration-200 whitespace-nowrap"
+                >
+                    🧭 3 Rutas
+                </button>
+                <button 
+                    data-filter="comida" 
+                    class="filter-btn ripple-btn relative overflow-hidden flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-slate-900/70 text-amber-200 border border-amber-500/25 hover:border-amber-400/60 transition-all duration-200 whitespace-nowrap"
+                >
+                    🍽️ 5 Locales
+                </button>
+            </div>
+        </nav>
+
+        <!-- LISTADO DE TARJETAS 3D INTERACTIVAS -->
+        <main id="cards-container" class="space-y-4 flex-1 perspective-container">
+            <!-- Renderizado dinámico con SVG personalizados y 3D Tilt -->
+        </main>
+
+        <!-- ESTADO VACÍO SI NO HAY COINCIDENCIAS -->
+        <div id="empty-state" class="hidden my-8 p-8 rounded-3xl bg-slate-900/80 border border-white/10 text-center backdrop-blur-md">
+            <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-3xl">
+                🧭
+            </div>
+            <h3 class="font-display text-lg font-bold text-white">Sin resultados en esta ruta</h3>
+            <p class="text-xs text-slate-400 mt-1">Intenta buscar "ceviche", "manglares", "médano" o vuelve a ver toda la guía.</p>
+            <button onclick="resetFilters()" class="mt-4 px-5 py-2.5 bg-gradient-to-r from-teal-500 to-emerald-500 text-slate-950 font-extrabold text-xs rounded-xl shadow-lg hover:brightness-110 transition">
+                Mostrar los 8 lugares
+            </button>
+        </div>
+
+        <!-- PIE DE PÁGINA Y ACCESO A MODO VALIDACIÓN MVP -->
+        <footer class="mt-8 pt-5 border-t border-white/10 text-center">
+            <p class="text-xs font-bold text-slate-300">IESTP "Ricardo Ramos Plata" – Sechura</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">MVP Caso 1 • Información rápida para visitantes (100% Offline Ready)</p>
+            
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <button 
+                    onclick="toggleValidationBar()"
+                    class="ripple-btn relative overflow-hidden inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/40 font-bold text-xs shadow-lg transition"
+                >
+                    <span>⏱️</span> Cronómetro Validación (&lt; 2:00 min)
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- PANEL FLOTANTE DE VALIDACIÓN MVP (CRONÓMETRO + REGISTRO DE 5 USUARIOS) -->
+    <div id="validation-bar" class="hidden fixed bottom-3 left-1/2 -translate-x-1/2 w-[94%] max-w-md bg-[#051824]/95 backdrop-blur-xl text-white px-4 py-3 rounded-2xl shadow-2xl border border-amber-400/40 z-40">
+        <div class="flex items-center justify-between gap-2">
+            <div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span class="text-[10px] uppercase tracking-wider text-amber-300 font-extrabold">Validación MVP (Meta &lt; 2m)</span>
+                </div>
+                <div class="flex items-baseline gap-2 mt-0.5">
+                    <span id="timer-display" class="text-2xl font-mono font-black text-white">00:00</span>
+                    <span id="timer-status" class="text-xs font-semibold text-teal-300">Listo para medir</span>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button id="timer-start-btn" onclick="startStopTimer()" class="px-3.5 py-2 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs rounded-xl shadow transition">
+                    Iniciar
+                </button>
+                <button onclick="resetTimer()" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-xl border border-white/10 transition">
+                    Reset
+                </button>
+                <button onclick="toggleValidationBar()" class="p-1.5 text-slate-400 hover:text-white" aria-label="Cerrar panel">
+                    ✕
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3D DE CONSULTA / RESERVA POR WHATSAPP -->
+    <div id="whatsapp-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="animate-modal-3d bg-gradient-to-b from-[#0b2b3d] to-[#051824] border border-teal-400/35 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl text-white max-h-[92vh] overflow-y-auto">
+            
+            <!-- Cabecera Modal -->
+            <div class="flex items-start justify-between border-b border-white/10 pb-3.5">
+                <div>
+                    <span id="modal-category-badge" class="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30">
+                        Consulta Rápida
+                    </span>
+                    <h2 id="modal-place-name" class="font-display text-xl font-black text-white mt-1.5 leading-tight">
+                        Nombre del Lugar
+                    </h2>
+                    <p id="modal-place-sub" class="text-xs text-amber-300 font-semibold mt-0.5">
+                        Horario y precio
+                    </p>
+                </div>
+                <button onclick="closeModal()" class="p-2 bg-white/10 hover:bg-white/20 rounded-full text-slate-300 hover:text-white transition" aria-label="Cerrar">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Campos rápidos de reserva -->
+            <div class="mt-4 space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">Tu nombre (Opcional)</label>
+                    <input 
+                        type="text" 
+                        id="input-visitor-name" 
+                        placeholder="Ej. Luis Ramírez" 
+                        oninput="updateMessagePreview()"
+                        class="w-full px-3.5 py-2.5 bg-slate-950/70 border border-white/15 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                    >
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">¿Cuántos van?</label>
+                        <select 
+                            id="input-people" 
+                            onchange="updateMessagePreview()"
+                            class="w-full px-3 py-2.5 bg-slate-950/70 border border-white/15 rounded-xl text-sm text-white focus:outline-none focus:border-amber-400"
+                        >
+                            <option value="1 persona">1 persona</option>
+                            <option value="2 personas" selected>2 personas</option>
+                            <option value="3 a 4 personas">3 a 4 personas</option>
+                            <option value="Grupo (5+)">Grupo (5+)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-300 mb-1">Hora estimada</label>
+                        <select 
+                            id="input-time" 
+                            onchange="updateMessagePreview()"
+                            class="w-full px-3 py-2.5 bg-slate-950/70 border border-white/15 rounded-xl text-sm text-white focus:outline-none focus:border-amber-400"
+                        >
+                            <option value="Ahora mismo (en 15 min)" selected>Ahora mismo</option>
+                            <option value="Hoy 1:00 PM">Hoy 1:00 PM</option>
+                            <option value="Hoy en la tarde">Hoy tarde</option>
+                            <option value="Mañana">Mañana</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Vista previa mensaje prellenado -->
+                <div class="bg-emerald-950/60 border border-emerald-500/30 rounded-2xl p-3.5">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[10px] font-extrabold text-emerald-400 uppercase tracking-wider">Mensaje automático listo:</span>
+                        <span class="text-[10px] text-emerald-300/80">1 clic para enviar</span>
+                    </div>
+                    <p id="message-preview" class="text-xs text-slate-200 italic leading-relaxed">
+                        "Hola, vi su información en Sechura Viva..."
+                    </p>
+                </div>
+            </div>
+
+            <!-- Botones de acción -->
+            <div class="mt-5 space-y-2.5">
+                <a 
+                    id="real-whatsapp-link" 
+                    href="#" 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    onclick="registerSuccessAction()"
+                    class="w-full py-3.5 px-4 bg-gradient-to-r from-[#25D366] to-[#128C7E] hover:brightness-110 text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition transform active:scale-95"
+                >
+                    <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                        <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/>
+                    </svg>
+                    Enviar por WhatsApp Ahora
+                </a>
+
+                <button 
+                    type="button"
+                    onclick="simulateOfflineSend()"
+                    class="w-full py-3 px-4 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 font-bold text-xs rounded-2xl transition flex items-center justify-center gap-2"
+                >
+                    <span>✨</span> Simular envío exitoso (Demo Offline en Aula)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFICACIÓN TOAST FLOTANTE -->
+    <div id="toast-notification" class="hidden fixed top-4 left-1/2 -translate-x-1/2 w-[92%] max-w-sm bg-gradient-to-r from-emerald-900 to-teal-900 text-white px-4 py-3.5 rounded-2xl shadow-2xl z-50 flex items-center gap-3 border border-emerald-400/50 backdrop-blur-xl">
+        <div class="w-9 h-9 rounded-xl bg-emerald-400 text-slate-950 flex items-center justify-center font-black text-lg flex-shrink-0 shadow">
+            ✓
+        </div>
+        <div>
+            <h4 class="text-sm font-extrabold text-white" id="toast-title">¡Consulta enviada!</h4>
+            <p class="text-xs text-emerald-200 mt-0.5" id="toast-desc">Solicitud procesada correctamente.</p>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =========================================================================
+         * 1. ILUSTRACIONES SVG TEMÁTICAS DE SECHURA (100% OFFLINE Y VECTORIALES)
+         * =========================================================================
+         */
+        const svgIllustrations = {
+            manglares: `
+                <svg viewBox="0 0 120 90" class="w-full h-full" fill="none">
+                    <rect width="120" height="90" rx="14" fill="url(#bgManglar)"/>
+                    <circle cx="92" cy="24" r="12" fill="#fbbf24" fill-opacity="0.85"/>
+                    <!-- Copa de mangle -->
+                    <path d="M18 52 C14 35, 34 24, 48 32 C60 22, 82 30, 78 48 C84 56, 70 64, 52 60 C34 65, 14 60, 18 52Z" fill="#0d9488"/>
+                    <path d="M26 48 C24 36, 40 30, 50 36 C60 28, 72 36, 70 48Z" fill="#14b8a6"/>
+                    <!-- Raíces zancudas -->
+                    <path d="M36 56 L28 72 M45 57 L43 72 M54 57 L58 72 M62 56 L70 72" stroke="#78350f" stroke-width="2.5" stroke-linecap="round"/>
+                    <!-- Agua turquesa -->
+                    <path d="M0 70 Q 30 65 60 70 T 120 70 L 120 90 L 0 90 Z" fill="#0284c7" fill-opacity="0.7"/>
+                    <path d="M12 77 Q 35 73 58 77" stroke="#bae6fd" stroke-width="1.5" stroke-linecap="round"/>
+                    <defs>
+                        <linearGradient id="bgManglar" x1="0" y1="0" x2="120" y2="90" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#062c3a"/>
+                            <stop offset="1" stop-color="#0a4a52"/>
+                        </linearGradient>
+                    </defs>
+                </svg>`,
+            iglesia: `
+                <svg viewBox="0 0 120 90" class="w-full h-full" fill="none">
+                    <rect width="120" height="90" rx="14" fill="url(#bgIglesia)"/>
+                    <circle cx="28" cy="24" r="11" fill="#fde68a" fill-opacity="0.6"/>
+                    <!-- Torres Coloniales San Martín de Tours -->
+                    <rect x="34" y="34" width="12" height="42" rx="1" fill="#fef3c7"/>
+                    <rect x="74" y="34" width="12" height="42" rx="1" fill="#fef3c7"/>
+                    <path d="M34 34 L40 22 L46 34 Z" fill="#f59e0b"/>
+                    <path d="M74 34 L80 22 L86 34 Z" fill="#f59e0b"/>
+                    <!-- Cuerpo central -->
+                    <rect x="46" y="44" width="28" height="32" fill="#fde68a"/>
+                    <path d="M46 44 Q 60 32 74 44 Z" fill="#d97706"/>
+                    <!-- Puerta arqueada -->
+                    <path d="M55 76 V 61 A 5 5 0 0 1 65 61 V 76 Z" fill="#78350f"/>
+                    <!-- Cruces -->
+                    <path d="M40 17 V 22 M38 19 H 42 M80 17 V 22 M78 19 H 82" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round"/>
+                    <rect x="0" y="76" width="120" height="14" fill="#0f172a"/>
+                    <defs>
+                        <linearGradient id="bgIglesia" x1="0" y1="0" x2="120" y2="90" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#1e1b4b"/>
+                            <stop offset="1" stop-color="#312e81"/>
+                        </linearGradient>
+                    </defs>
+                </svg>`,
+            playa: `
+                <svg viewBox="0 0 120 90" class="w-full h-full" fill="none">
+                    <rect width="120" height="90" rx="14" fill="url(#bgPlaya)"/>
+                    <circle cx="90" cy="24" r="13" fill="#fbbf24"/>
+                    <!-- Duna Médano Blanco -->
+                    <path d="M0 58 Q 42 26 84 56 L 120 62 L 120 90 L 0 90 Z" fill="#fde68a"/>
+                    <path d="M42 41 Q 62 49 84 56 L 45 64 Z" fill="#f59e0b" fill-opacity="0.45"/>
+                    <!-- Mar de Chulliyachi -->
+                    <path d="M0 64 Q 35 58 70 65 T 120 63 L 120 90 L 0 90 Z" fill="#0ea5e9"/>
+                    <path d="M10 73 Q 40 68 70 74" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round"/>
+                    <defs>
+                        <linearGradient id="bgPlaya" x1="0" y1="0" x2="120" y2="90" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#0c4a6e"/>
+                            <stop offset="1" stop-color="#0284c7"/>
+                        </linearGradient>
+                    </defs>
+                </svg>`,
+            ceviche: `
+                <svg viewBox="0 0 120 90" class="w-full h-full" fill="none">
+                    <rect width="120" height="90" rx="14" fill="url(#bgFood1)"/>
+                    <!-- Fuente de Ceviche -->
+                    <ellipse cx="60" cy="58" rx="40" ry="16" fill="#f8fafc"/>
+                    <ellipse cx="60" cy="54" rx="34" ry="12" fill="#e2e8f0"/>
+                    <!-- Trozos de pescado y cebolla -->
+                    <circle cx="52" cy="52" r="6" fill="#fda4af"/>
+                    <circle cx="66" cy="51" r="6" fill="#fecdd3"/>
+                    <circle cx="59" cy="56" r="5" fill="#fb7185"/>
+                    <!-- Choclo y camote -->
+                    <circle cx="42" cy="55" r="5" fill="#facc15"/>
+                    <ellipse cx="76" cy="55" rx="6" ry="4" fill="#f97316"/>
+                    <!-- Limón -->
+                    <circle cx="92" cy="34" r="9" fill="#22c55e"/>
+                    <circle cx="92" cy="34" r="6" fill="#bbf7d0"/>
+                    <defs>
+                        <linearGradient id="bgFood1" x1="0" y1="0" x2="120" y2="90" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#0f2942"/>
+                            <stop offset="1" stop-color="#115e59"/>
+                        </linearGradient>
+                    </defs>
+                </svg>`,
+            picanteria: `
+                <svg viewBox="0 0 120 90" class="w-full h-full" fill="none">
+                    <rect width="120" height="90" rx="14" fill="url(#bgFood2)"/>
+                    <!-- Poto / Cántaro de Chicha de Jora -->
+                    <ellipse cx="42" cy="54" rx="15" ry="18" fill="#b45309"/>
+                    <rect x="35" y="31" width="14" height="8" rx="3" fill="#d97706"/>
+                    <!-- Plato típico -->
+                    <ellipse cx="78" cy="60" rx="24" ry="11" fill="#fef3c7"/>
+                    <path d="M62 58 Q 78 44 94 58 Z" fill="#ca8a04"/>
+                    <circle cx="74" cy="53" r="4" fill="#16a34a"/>
+                    <defs>
+                        <linearGradient id="bgFood2" x1="0" y1="0" x2="120" y2="90" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#451a03"/>
+                            <stop offset="1" stop-color="#78350f"/>
+                        </linearGradient>
+                    </defs>
+                </svg>`,
+            restobar: `
+                <svg viewBox="0 0 120 90" class="w-full h-full" fill="none">
+                    <rect width="120" height="90" rx="14" fill="url(#bgFood3)"/>
+                    <!-- Olla de barro / Parihuela -->
+                    <path d="M36 46 H84 L79 68 A 12 12 0 0 1 67 76 H53 A 12 12 0 0 1 41 68 Z" fill="#ea580c"/>
+                    <ellipse cx="60" cy="46" rx="24" ry="6" fill="#fed7aa"/>
+                    <!-- Vapor aromático -->
+                    <path d="M50 36 Q 46 28 52 22 M62 34 Q 58 26 64 20 M72 36 Q 68 28 74 22" stroke="#fde68a" stroke-width="2" stroke-linecap="round"/>
+                    <defs>
+                        <linearGradient id="bgFood3" x1="0" y1="0" x2="120" y2="90" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#1e293b"/>
+                            <stop offset="1" stop-color="#7c2d12"/>
+                        </linearGradient>
+                    </defs>
+                </svg>`,
+            jugueria: `
+                <svg viewBox="0 0 120 90" class="w-full h-full" fill="none">
+                    <rect width="120" height="90" rx="14" fill="url(#bgFood4)"/>
+                    <!-- Vaso de jugo / chicha helada -->
+                    <path d="M44 32 H68 L64 72 H48 Z" fill="#fbbf24"/>
+                    <path d="M62 20 L56 46" stroke="#f43f5e" stroke-width="3" stroke-linecap="round"/>
+                    <!-- Empanada dorada -->
+                    <path d="M66 66 A 16 14 0 0 1 96 66 Z" fill="#f59e0b"/>
+                    <defs>
+                        <linearGradient id="bgFood4" x1="0" y1="0" x2="120" y2="90" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#3b0764"/>
+                            <stop offset="1" stop-color="#701a75"/>
+                        </linearGradient>
+                    </defs>
+                </svg>`,
+            brasas: `
+                <svg viewBox="0 0 120 90" class="w-full h-full" fill="none">
+                    <rect width="120" height="90" rx="14" fill="url(#bgFood5)"/>
+                    <!-- Pescado / Arroz con mariscos -->
+                    <ellipse cx="60" cy="56" rx="34" ry="14" fill="#fde047"/>
+                    <path d="M44 54 Q 60 42 76 54 Q 60 64 44 54 Z" fill="#f97316"/>
+                    <circle cx="52" cy="53" r="2" fill="#0f172a"/>
+                    <path d="M76 54 L86 47 V61 Z" fill="#ea580c"/>
+                    <defs>
+                        <linearGradient id="bgFood5" x1="0" y1="0" x2="120" y2="90" gradientUnits="userSpaceOnUse">
+                            <stop stop-color="#082f49"/>
+                            <stop offset="1" stop-color="#1e3a8a"/>
+                        </linearGradient>
+                    </defs>
+                </svg>`
+        };
+
+        /**
+         * =========================================================================
+         * 2. BASE DE DATOS COMPLETA DEL CASO 1 (3 RUTAS + 5 LOCALES DE SECHURA)
+         * =========================================================================
+         */
+        const sechuraPlaces = [
+            // --- 3 RUTAS TURÍSTICAS ---
+            {
+                id: 'ruta-1',
+                type: 'ruta',
+                svgKey: 'manglares',
+                badge: 'Ruta 1 • Naturaleza',
+                title: 'Manglares de San Pedro de Vice / Chulliyachi',
+                highlight: 'Avistamiento de flamencos, paseo en bote artesanal y senderos ecológicos.',
+                price: 'S/ 15 - S/ 25 (Bote)',
+                schedule: '07:00 AM - 05:30 PM',
+                openHour: 7,
+                closeHour: 17.5,
+                howToGet: 'Mototaxi o colectivo desde Plaza de Armas (S/ 5 - S/ 8 • 15 min).',
+                mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Manglares+de+San+Pedro+de+Vice+Sechura',
+                phone: '51969000101',
+                ctaText: 'Consultar / Reservar Bote',
+                keywords: 'manglares vice chulliyachi bote aves flamencos naturaleza ruta turismo'
+            },
+            {
+                id: 'ruta-2',
+                type: 'ruta',
+                svgKey: 'iglesia',
+                badge: 'Ruta 2 • Patrimonio',
+                title: 'Iglesia San Martín de Tours',
+                highlight: 'Monumento histórico colonial del siglo XVIII frente a la Plaza principal.',
+                price: 'Ingreso libre / Guiado S/ 3',
+                schedule: '08:00 AM - 07:00 PM',
+                openHour: 8,
+                closeHour: 19,
+                howToGet: 'Frente a la Plaza de Armas de Sechura (A pie, 1 min).',
+                mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Iglesia+San+Martin+de+Tours+Sechura',
+                phone: '51969000102',
+                ctaText: 'Pedir Info / Guiado',
+                keywords: 'iglesia san martin tours plaza armas historia cultura gratis ruta'
+            },
+            {
+                id: 'ruta-3',
+                type: 'ruta',
+                svgKey: 'playa',
+                badge: 'Ruta 3 • Playa y Dunas',
+                title: 'Playa Chulliyachi y Médano Blanco',
+                highlight: 'Balneario tranquilo y gigantesca duna blanca ideal para sandboard y fotos.',
+                price: 'Libre (Pasaje S/ 4 - S/ 10)',
+                schedule: 'Abierto todo el día',
+                openHour: 0,
+                closeHour: 24,
+                howToGet: 'Colectivo desde terminal o plaza de Sechura (12 - 20 min).',
+                mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Playa+Chulliyachi+Sechura',
+                phone: '51969000103',
+                ctaText: 'Consultar Transporte / Info',
+                keywords: 'playa chulliyachi medano blanco dunas arena mar sandboard ruta'
+            },
+
+            // --- 5 LOCALES DE COMIDA LOCAL ---
+            {
+                id: 'comida-1',
+                type: 'comida',
+                svgKey: 'ceviche',
+                badge: 'Local 1 • Cevichería',
+                title: 'Cevichería El Puerto Sechurano',
+                highlight: 'Ceviche de caballa y cachema fresca recién desembarcada, con chinguirito.',
+                price: 'S/ 15 - S/ 28',
+                schedule: '09:00 AM - 04:30 PM',
+                openHour: 9,
+                closeHour: 16.5,
+                howToGet: 'Av. Víctor Temoche, a 1 cuadra del Mercado Central.',
+                mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Av+Victor+Temoche+Sechura',
+                phone: '51969000201',
+                ctaText: 'Consultar / Reservar Mesa',
+                keywords: 'ceviche caballa cachema fresco pescado mariscos puerto comida'
+            },
+            {
+                id: 'comida-2',
+                type: 'comida',
+                svgKey: 'picanteria',
+                badge: 'Local 2 • Picantería',
+                title: 'Picantería Tradición Sechurana',
+                highlight: 'Seco de chabelo, malarrabia tradicional, majado y chicha de jora helada.',
+                price: 'S/ 14 - S/ 25',
+                schedule: '10:00 AM - 04:00 PM',
+                openHour: 10,
+                closeHour: 16,
+                howToGet: 'Cercado de Sechura, a 2 cuadras de la Plaza de Armas.',
+                mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Plaza+de+Armas+Sechura',
+                phone: '51969000202',
+                ctaText: 'Consultar Menú del Día',
+                keywords: 'seco chabelo malarrabia majado chicha jora picanteria tipico comida'
+            },
+            {
+                id: 'comida-3',
+                type: 'comida',
+                svgKey: 'restobar',
+                badge: 'Local 3 • Frente al Mar',
+                title: 'Restobar Mirador de Chulliyachi',
+                highlight: 'Chicharrón de pescado crocante y parihuela sustanciosa con vista al mar.',
+                price: 'S/ 22 - S/ 38',
+                schedule: '10:30 AM - 06:00 PM',
+                openHour: 10.5,
+                closeHour: 18,
+                howToGet: 'Malecón de Playa Chulliyachi (Mototaxi directo S/ 5).',
+                mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Playa+Chulliyachi+Sechura',
+                phone: '51969000203',
+                ctaText: 'Reservar Mesa Vista al Mar',
+                keywords: 'chicharron pescado parihuela mirador playa chulliyachi comida'
+            },
+            {
+                id: 'comida-4',
+                type: 'comida',
+                svgKey: 'jugueria',
+                badge: 'Local 4 • Económico',
+                title: 'Juguería y Antojos La Plaza',
+                highlight: 'Chicha de jora, jugos surtidos helados, empanadas y sándwiches al paso.',
+                price: 'S/ 5 - S/ 12',
+                schedule: '07:30 AM - 09:00 PM',
+                openHour: 7.5,
+                closeHour: 21,
+                howToGet: 'Portal de la Plaza de Armas de Sechura (Céntrico).',
+                mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Plaza+de+Armas+Sechura',
+                phone: '51969000204',
+                ctaText: 'Consultar / Hacer Pedido',
+                keywords: 'chicha jora jugos empanadas barato economico desayuno tarde noche comida'
+            },
+            {
+                id: 'comida-5',
+                type: 'comida',
+                svgKey: 'brasas',
+                badge: 'Local 5 • Marina',
+                title: 'Brasas & Mar Don Lucho',
+                highlight: 'Sudado de pescado a la leña y arroz con mariscos norteño bien servido.',
+                price: 'S/ 18 - S/ 30',
+                schedule: '11:00 AM - 05:00 PM',
+                openHour: 11,
+                closeHour: 17,
+                howToGet: 'Calle Bolívar, a 3 cuadras de la Iglesia San Martín.',
+                mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Calle+Bolivar+Sechura',
+                phone: '51969000205',
+                ctaText: 'Consultar Disponibilidad',
+                keywords: 'sudado pescado arroz mariscos don lucho almuerzo comida'
+            }
+        ];
+
+        // Estado global
+        let currentFilter = 'all';
+        let currentSearch = '';
+        let selectedPlace = null;
+
+        // Estado cronómetro
+        let timerInterval = null;
+        let secondsElapsed = 0;
+        let isTimerRunning = false;
+
+        /**
+         * =========================================================================
+         * 3. MOTOR 3D PROCEDURAL EN CANVAS (PARTÍCULAS DE MAR Y MÉDANO EN PERSPECTIVA)
+         * =========================================================================
+         */
+        class Sechura3DEngine {
+            constructor(canvasId) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.particles = [];
+                this.confetti = [];
+                this.mouse = { x: 0, y: 0, targetX: 0, targetY: 0 };
+                this.scrollY = 0;
+                this.time = 0;
+                this.fov = 380;
+
+                this.resize();
+                this.initParticles();
+                this.bindEvents();
+                this.animate();
+            }
+
+            resize() {
+                this.width = this.canvas.width = window.innerWidth;
+                this.height = this.canvas.height = window.innerHeight;
+            }
+
+            initParticles() {
+                const count = window.innerWidth < 640 ? 55 : 95;
+                this.particles = [];
+                const palette = [
+                    'rgba(20, 184, 166, ',  // Turquesa Manglar
+                    'rgba(251, 191, 36, ',  // Dorado Médano Blanco
+                    'rgba(56, 189, 248, ',  // Azul Pacífico
+                    'rgba(249, 115, 22, '   // Coral Atardecer
+                ];
+
+                for (let i = 0; i < count; i++) {
+                    this.particles.push({
+                        x: (Math.random() - 0.5) * 1400,
+                        y: (Math.random() - 0.5) * 1100,
+                        z: Math.random() * 900 + 80,
+                        baseSize: Math.random() * 2.8 + 1.2,
+                        speedZ: Math.random() * 0.65 + 0.25,
+                        color: palette[Math.floor(Math.random() * palette.length)],
+                        phase: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+
+            // Dispara confeti 3D dorado/turquesa al confirmar una consulta
+            burstConfetti() {
+                const colors = ['#fbbf24', '#14b8a6', '#34d399', '#f97316', '#38bdf8'];
+                for (let i = 0; i < 65; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = Math.random() * 7 + 3;
+                    this.confetti.push({
+                        x: this.width / 2,
+                        y: this.height * 0.45,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 4,
+                        size: Math.random() * 6 + 4,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        rotation: Math.random() * 360,
+                        vRot: (Math.random() - 0.5) * 14,
+                        life: 1.0
+                    });
+                }
+            }
+
+            bindEvents() {
+                window.addEventListener('resize', () => {
+                    this.resize();
+                    this.initParticles();
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    this.mouse.targetX = (e.clientX - this.width / 2) * 0.35;
+                    this.mouse.targetY = (e.clientY - this.height / 2) * 0.35;
+
+                    // Mover halo luminoso ambiental
+                    const glow = document.getElementById('ambient-cursor-glow');
+                    if (glow) {
+                        glow.style.left = `${e.clientX}px`;
+                        glow.style.top = `${e.clientY}px`;
+                    }
+                });
+
+                window.addEventListener('scroll', () => {
+                    this.scrollY = window.scrollY;
+                }, { passive: true });
+            }
+
+            draw3DWaveGrid() {
+                // Ondas topográficas de mar y dunas en perspectiva en la parte inferior
+                const rows = 7;
+                const cols = 18;
+                const startY = this.height * 0.68;
+
+                this.ctx.save();
+                for (let r = 0; r < rows; r++) {
+                    this.ctx.beginPath();
+                    const progress = r / rows;
+                    const yBase = startY + progress * (this.height * 0.36);
+                    const alpha = 0.04 + progress * 0.08;
+                    this.ctx.strokeStyle = r % 2 === 0 
+                        ? `rgba(20, 184, 166, ${alpha})` 
+                        : `rgba(245, 158, 11, ${alpha * 0.85})`;
+                    this.ctx.lineWidth = 1.2;
+
+                    for (let c = 0; c <= cols; c++) {
+                        const x = (c / cols) * this.width;
+                        const wave1 = Math.sin(c * 0.45 + this.time * 1.4 + r * 0.7) * (10 + progress * 14);
+                        const wave2 = Math.cos(c * 0.25 - this.time * 0.9 + this.mouse.x * 0.005) * 8;
+                        const y = yBase + wave1 + wave2;
+                        if (c === 0) this.ctx.moveTo(x, y);
+                        else this.ctx.lineTo(x, y);
+                    }
+                    this.ctx.stroke();
+                }
+                this.ctx.restore();
+            }
+
+            animate() {
+                this.time += 0.016;
+                // Interpolación suave de cámara con el mouse
+                this.mouse.x += (this.mouse.targetX - this.mouse.x) * 0.06;
+                this.mouse.y += (this.mouse.targetY - this.mouse.y) * 0.06;
+
+                // Fondo degradado profundo del Pacífico sechurano
+                const bgGrad = this.ctx.createLinearGradient(0, 0, 0, this.height);
+                bgGrad.addColorStop(0, '#04131c');
+                bgGrad.addColorStop(0.55, '#071e2b');
+                bgGrad.addColorStop(1, '#041018');
+                this.ctx.fillStyle = bgGrad;
+                this.ctx.fillRect(0, 0, this.width, this.height);
+
+                // Dibujar ondas 3D
+                this.draw3DWaveGrid();
+
+                // Proyección 3D de partículas
+                const cx = this.width / 2;
+                const cy = this.height / 2;
+
+                for (let p of this.particles) {
+                    p.z -= p.speedZ;
+                    if (p.z <= 20) {
+                        p.z = 950;
+                        p.x = (Math.random() - 0.5) * 1400;
+                        p.y = (Math.random() - 0.5) * 1100;
+                    }
+
+                    const swayX = Math.sin(this.time + p.phase) * 18;
+                    const swayY = Math.cos(this.time * 0.8 + p.phase) * 14 - (this.scrollY * 0.15);
+
+                    const scale = this.fov / (this.fov + p.z);
+                    const projX = cx + (p.x + swayX - this.mouse.x) * scale;
+                    const projY = cy + (p.y + swayY - this.mouse.y) * scale;
+                    const radius = Math.max(0.6, p.baseSize * scale * 2.1);
+                    const opacity = Math.min(0.85, (1 - p.z / 980) * 0.95);
+
+                    this.ctx.beginPath();
+                    this.ctx.arc(projX, projY, radius, 0, Math.PI * 2);
+                    this.ctx.fillStyle = `${p.color}${opacity.toFixed(2)})`;
+                    this.ctx.fill();
+                }
+
+                // Actualizar y dibujar confeti celebratorio si está activo
+                for (let i = this.confetti.length - 1; i >= 0; i--) {
+                    const c = this.confetti[i];
+                    c.x += c.vx;
+                    c.y += c.vy;
+                    c.vy += 0.22; // Gravedad
+                    c.rotation += c.vRot;
+                    c.life -= 0.014;
+
+                    if (c.life <= 0) {
+                        this.confetti.splice(i, 1);
+                        continue;
+                    }
+
+                    this.ctx.save();
+                    this.ctx.translate(c.x, c.y);
+                    this.ctx.rotate((c.rotation * Math.PI) / 180);
+                    this.ctx.globalAlpha = c.life;
+                    this.ctx.fillStyle = c.color;
+                    this.ctx.fillRect(-c.size / 2, -c.size / 2, c.size, c.size * 0.6);
+                    this.ctx.restore();
+                }
+
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+
+        let engine3D = null;
+
+        /**
+         * =========================================================================
+         * 4. EFECTO 3D TILT + GLARE DINÁMICO EN HERO Y TARJETAS
+         * =========================================================================
+         */
+        function initHero3DParallax() {
+            const heroBox = document.getElementById('hero-3d-box');
+            const compass = document.getElementById('compass-3d');
+            if (!heroBox) return;
+
+            heroBox.addEventListener('mousemove', (e) => {
+                const rect = heroBox.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const centerX = rect.width / 2;
+                const centerY = rect.height / 2;
+
+                const rotateX = ((y - centerY) / centerY) * -6;
+                const rotateY = ((x - centerX) / centerX) * 7;
+
+                heroBox.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+
+                if (compass) {
+                    const angle = Math.atan2(y - centerY, x - centerX) * (180 / Math.PI) + 90;
+                    compass.style.transform = `translateZ(35px) rotate(${angle}deg)`;
+                }
+            });
+
+            heroBox.addEventListener('mouseleave', () => {
+                heroBox.style.transform = 'rotateX(0deg) rotateY(0deg)';
+                if (compass) {
+                    compass.style.transform = 'translateZ(20px) rotate(0deg)';
+                }
+            });
+        }
+
+        function attachCard3DTilt() {
+            const cards = document.querySelectorAll('.tilt-card');
+            cards.forEach(card => {
+                const glare = card.querySelector('.card-glare');
+
+                const handleMove = (clientX, clientY) => {
+                    const rect = card.getBoundingClientRect();
+                    const x = clientX - rect.left;
+                    const y = clientY - rect.top;
+                    const centerX = rect.width / 2;
+                    const centerY = rect.height / 2;
+
+                    const rotateX = ((y - centerY) / centerY) * -6.5;
+                    const rotateY = ((x - centerX) / centerX) * 7.5;
+
+                    card.classList.add('is-tilting');
+                    card.style.transform = `perspective(1000px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale3d(1.018, 1.018, 1.018)`;
+
+                    if (glare) {
+                        const percentX = (x / rect.width) * 100;
+                        const percentY = (y / rect.height) * 100;
+                        card.style.setProperty('--glare-x', `${percentX}%`);
+                        card.style.setProperty('--glare-y', `${percentY}%`);
+                    }
+                };
+
+                card.addEventListener('mousemove', (e) => {
+                    handleMove(e.clientX, e.clientY);
+                });
+
+                card.addEventListener('mouseleave', () => {
+                    card.classList.remove('is-tilting');
+                    card.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+                });
+
+                // Soporte táctil sutil en celulares
+                card.addEventListener('touchmove', (e) => {
+                    if (e.touches.length > 0) {
+                        handleMove(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                }, { passive: true });
+
+                card.addEventListener('touchend', () => {
+                    card.classList.remove('is-tilting');
+                    card.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+                });
+            });
+        }
+
+        // Efecto onda (Ripple) en botones
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('.ripple-btn');
+            if (!btn) return;
+            const rect = btn.getBoundingClientRect();
+            const circle = document.createElement('span');
+            const diameter = Math.max(rect.width, rect.height);
+            circle.style.width = circle.style.height = `${diameter}px`;
+            circle.style.left = `${e.clientX - rect.left - diameter / 2}px`;
+            circle.style.top = `${e.clientY - rect.top - diameter / 2}px`;
+            circle.classList.add('ripple-circle');
+            btn.appendChild(circle);
+            setTimeout(() => circle.remove(), 600);
+        });
+
+        /**
+         * =========================================================================
+         * 5. LÓGICA DE RENDERIZADO, FILTROS Y WHATSAPP
+         * =========================================================================
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            engine3D = new Sechura3DEngine('sechura-3d-canvas');
+            initHero3DParallax();
+            updateClock();
+            setInterval(updateClock, 30000);
+            renderCards();
+            setupEventListeners();
+        });
+
+        function updateClock() {
+            const now = new Date();
+            const hours = now.getHours();
+            const minutes = now.getMinutes().toString().padStart(2, '0');
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            const displayHours = hours % 12 || 12;
+            document.getElementById('live-clock').textContent = `🕒 ${displayHours}:${minutes} ${ampm}`;
+        }
+
+        function getOpenStatus(place) {
+            if (place.openHour === 0 && place.closeHour === 24) {
+                return {
+                    label: 'Abierto todo el día',
+                    classes: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+                    dot: 'bg-emerald-400'
+                };
+            }
+            const now = new Date();
+            const currentDecimal = now.getHours() + (now.getMinutes() / 60);
+            const isOpen = currentDecimal >= place.openHour && currentDecimal <= place.closeHour;
+            
+            return isOpen
+                ? {
+                    label: 'Abierto ahora',
+                    classes: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+                    dot: 'bg-emerald-400'
+                }
+                : {
+                    label: 'Ver horario',
+                    classes: 'bg-slate-800/80 text-slate-300 border-white/15',
+                    dot: 'bg-amber-400'
+                };
+        }
+
+        function setupEventListeners() {
+            const filterBtns = document.querySelectorAll('.filter-btn');
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    filterBtns.forEach(b => {
+                        b.className = 'filter-btn ripple-btn relative overflow-hidden flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-slate-900/70 text-slate-200 border border-white/15 hover:border-amber-400/50 transition-all duration-200 whitespace-nowrap';
+                    });
+                    btn.className = 'filter-btn ripple-btn relative overflow-hidden flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-md shadow-amber-500/25 transition-all duration-200 whitespace-nowrap';
+
+                    currentFilter = btn.getAttribute('data-filter');
+                    renderCards();
+                });
+            });
+
+            const searchInput = document.getElementById('search-input');
+            const clearBtn = document.getElementById('clear-search');
+
+            searchInput.addEventListener('input', (e) => {
+                currentSearch = e.target.value.toLowerCase().trim();
+                clearBtn.classList.toggle('hidden', currentSearch === '');
+                renderCards();
+            });
+
+            clearBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                currentSearch = '';
+                clearBtn.classList.add('hidden');
+                renderCards();
+            });
+        }
+
+        function resetFilters() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('clear-search').classList.add('hidden');
+            currentSearch = '';
+            document.querySelector('[data-filter="all"]').click();
+        }
+
+        function renderCards() {
+            const container = document.getElementById('cards-container');
+            const emptyState = document.getElementById('empty-state');
+            container.innerHTML = '';
+
+            const filtered = sechuraPlaces.filter(place => {
+                const matchesCategory = currentFilter === 'all' || place.type === currentFilter;
+                const matchesSearch = currentSearch === '' || 
+                    place.title.toLowerCase().includes(currentSearch) ||
+                    place.highlight.toLowerCase().includes(currentSearch) ||
+                    place.keywords.toLowerCase().includes(currentSearch) ||
+                    place.price.toLowerCase().includes(currentSearch);
+                return matchesCategory && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            filtered.forEach((place, index) => {
+                const status = getOpenStatus(place);
+                const isRuta = place.type === 'ruta';
+                const badgeStyle = isRuta 
+                    ? 'bg-teal-500/20 text-teal-300 border-teal-400/35' 
+                    : 'bg-amber-500/20 text-amber-300 border-amber-400/35';
+                const svgGraphic = svgIllustrations[place.svgKey] || '';
+
+                const cardHTML = `
+                    <article style="animation-delay: ${index * 65}ms" class="tilt-card animate-card-in rounded-3xl p-4">
+                        <!-- Reflejo de luz 3D dinámico -->
+                        <div class="card-glare"></div>
+
+                        <!-- Cabecera con Ilustración SVG + Datos principales -->
+                        <div class="flex gap-3.5 items-start">
+                            <!-- Mini Ilustración Temática 3D -->
+                            <div class="w-24 h-20 rounded-2xl overflow-hidden flex-shrink-0 border border-white/15 shadow-lg">
+                                ${svgGraphic}
+                            </div>
+
+                            <div class="flex-1 min-w-0">
+                                <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md border ${badgeStyle}">
+                                        ${place.badge}
+                                    </span>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border flex items-center gap-1 ${status.classes}">
+                                        <span class="w-1.5 h-1.5 rounded-full ${status.dot}"></span>
+                                        ${status.label}
+                                    </span>
+                                </div>
+
+                                <h2 class="font-display text-base font-extrabold text-white leading-snug">
+                                    ${place.title}
+                                </h2>
+                                <p class="text-xs text-slate-300 mt-1 leading-relaxed line-clamp-2">
+                                    ${place.highlight}
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Información Clave (Costo, Horario y Cómo llegar) -->
+                        <div class="mt-3.5 pt-3 border-t border-white/10 space-y-2 text-xs">
+                            <div class="flex items-center justify-between bg-slate-950/60 border border-white/5 px-3 py-2 rounded-xl">
+                                <span class="text-slate-400 font-semibold">💵 Precio / Costo:</span>
+                                <span class="font-extrabold text-amber-300 text-sm">${place.price}</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-1.5 px-1 text-slate-300">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-teal-400">🕒</span>
+                                    <span><strong class="text-white">Horario:</strong> ${place.schedule}</span>
+                                </div>
+                                <div class="flex items-start gap-2">
+                                    <span class="text-amber-400 mt-0.5">📍</span>
+                                    <span><strong class="text-white">Cómo llegar:</strong> ${place.howToGet}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Botones de Acción Directa -->
+                        <div class="mt-4 grid grid-cols-12 gap-2.5 relative z-20">
+                            <a 
+                                href="${place.mapsUrl}" 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                class="ripple-btn relative overflow-hidden col-span-4 py-2.5 px-2 bg-slate-800/90 hover:bg-slate-700 text-slate-100 border border-white/15 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition active:scale-95"
+                            >
+                                <span>🗺️</span> Mapa
+                            </a>
+                            <button 
+                                onclick="openWhatsAppModal('${place.id}')"
+                                class="ripple-btn relative overflow-hidden col-span-8 py-2.5 px-3 bg-gradient-to-r from-[#25D366] to-[#16a34a] hover:brightness-110 text-slate-950 font-extrabold text-xs rounded-xl shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5 transition active:scale-95"
+                            >
+                                <svg class="w-4 h-4 fill-current flex-shrink-0" viewBox="0 0 24 24">
+                                    <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.1.824z"/>
+                                </svg>
+                                <span class="truncate">${place.ctaText}</span>
+                            </button>
+                        </div>
+                    </article>
+                `;
+                container.insertAdjacentHTML('beforeend', cardHTML);
+            });
+
+            // Activar inclinación 3D en las tarjetas recién creadas
+            attachCard3DTilt();
+        }
+
+        /**
+         * =========================================================================
+         * 6. MODAL WHATSAPP Y SIMULACIÓN CON CONFETI 3D
+         * =========================================================================
+         */
+        function openWhatsAppModal(placeId) {
+            selectedPlace = sechuraPlaces.find(p => p.id === placeId);
+            if (!selectedPlace) return;
+
+            document.getElementById('modal-category-badge').textContent = selectedPlace.badge;
+            document.getElementById('modal-place-name').textContent = selectedPlace.title;
+            document.getElementById('modal-place-sub').textContent = `${selectedPlace.schedule} • ${selectedPlace.price}`;
+            
+            updateMessagePreview();
+            document.getElementById('whatsapp-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('whatsapp-modal').classList.add('hidden');
+        }
+
+        function updateMessagePreview() {
+            if (!selectedPlace) return;
+
+            const name = document.getElementById('input-visitor-name').value.trim();
+            const people = document.getElementById('input-people').value;
+            const time = document.getElementById('input-time').value;
+
+            const greeting = name ? `Hola, soy ${name}.` : `Hola,`;
+            const action = selectedPlace.type === 'ruta'
+                ? `quisiera información o reservar para visitar *${selectedPlace.title}*`
+                : `quisiera consultar disponibilidad en *${selectedPlace.title}*`;
+
+            const msg = `${greeting} Vi su contacto en *Sechura Viva 3D* y ${action}.\n• Visitantes: ${people}\n• Hora estimada: ${time}\n¿Me confirman atención? Gracias.`;
+
+            document.getElementById('message-preview').textContent = `"${msg}"`;
+            document.getElementById('real-whatsapp-link').href = `https://wa.me/${selectedPlace.phone}?text=${encodeURIComponent(msg)}`;
+        }
+
+        function registerSuccessAction() {
+            if (isTimerRunning) startStopTimer();
+            if (engine3D) engine3D.burstConfetti();
+            setTimeout(() => {
+                closeModal();
+                showToast('¡Abriendo WhatsApp!', `Consulta lista para ${selectedPlace.title}.`);
+            }, 250);
+        }
+
+        function simulateOfflineSend() {
+            if (isTimerRunning) startStopTimer();
+            if (engine3D) engine3D.burstConfetti();
+            closeModal();
+            const timeTag = secondsElapsed > 0 ? ` en ${formatTime(secondsElapsed)}` : '';
+            showToast('¡Consulta Simulada con Éxito!', `Solicitud enviada a ${selectedPlace.title}${timeTag}.`);
+        }
+
+        function showToast(title, description) {
+            const toast = document.getElementById('toast-notification');
+            document.getElementById('toast-title').textContent = title;
+            document.getElementById('toast-desc').textContent = description;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 4200);
+        }
+
+        /**
+         * =========================================================================
+         * 7. CRONÓMETRO DE VALIDACIÓN MVP (< 2 MINUTOS)
+         * =========================================================================
+         */
+        function toggleValidationBar() {
+            document.getElementById('validation-bar').classList.toggle('hidden');
+        }
+
+        function startStopTimer() {
+            const btn = document.getElementById('timer-start-btn');
+            const status = document.getElementById('timer-status');
+
+            if (isTimerRunning) {
+                clearInterval(timerInterval);
+                isTimerRunning = false;
+                btn.textContent = 'Seguir';
+                btn.classList.replace('bg-amber-400', 'bg-emerald-400');
+                status.textContent = secondsElapsed <= 120 ? '✅ ¡Logrado < 2:00 min!' : '⚠️ Pasó 2:00 min';
+            } else {
+                isTimerRunning = true;
+                btn.textContent = 'Pausar';
+                btn.classList.replace('bg-emerald-400', 'bg-amber-400');
+                status.textContent = 'Midiendo prueba...';
+
+                timerInterval = setInterval(() => {
+                    secondsElapsed++;
+                    document.getElementById('timer-display').textContent = formatTime(secondsElapsed);
+                    if (secondsElapsed > 120) {
+                        document.getElementById('timer-display').classList.add('text-rose-400');
+                        status.textContent = 'Superó 2:00 min';
+                    }
+                }, 1000);
+            }
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isTimerRunning = false;
+            secondsElapsed = 0;
+            const display = document.getElementById('timer-display');
+            display.textContent = '00:00';
+            display.classList.remove('text-rose-400');
+            const btn = document.getElementById('timer-start-btn');
+            btn.textContent = 'Iniciar';
+            btn.classList.replace('bg-amber-400', 'bg-emerald-400');
+            document.getElementById('timer-status').textContent = 'Listo para medir';
+        }
+
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = (sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+    </script>
+</body>
+</html>
